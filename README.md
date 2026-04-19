@@ -15,7 +15,7 @@ A JAX-RS RESTful API built with Jersey on Apache Tomcat for managing campus room
 
 ### Get API Discovery Info
 ```bash
-curl -X GET http://localhost:8080/campus-api/api/v1/info
+curl -X GET http://localhost:8080/campus-api/api/v1/
 ```
 
 ### Create a Room
