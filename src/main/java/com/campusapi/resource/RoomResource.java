@@ -2,6 +2,7 @@ package com.campusapi.resource;
 
 import com.campusapi.model.Room;
 import com.campusapi.store.CampusDataStore;
+import com.campusapi.model.Sensor;
 import javax.ws.rs.*;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
@@ -65,6 +66,16 @@ public class RoomResource {
     @DELETE
     @Path("/{roomId}")
     public Response deleteRoom(@PathParam("roomId") int roomId) {
+        // Check if any sensors are assigned to this room
+        for (Sensor s : CampusDataStore.SENSORS) {
+            if (s.getRoomId() == roomId) {
+                return Response.status(409)
+                        .entity("{\"error\":\"Cannot delete room. It still has sensors assigned to it.\"}")
+                        .type(MediaType.APPLICATION_JSON)
+                        .build();
+            }
+        }
+
         boolean removed = CampusDataStore.ROOMS.removeIf(r -> r.getRoomId() == roomId);
         if (removed) {
             return Response.noContent().build();
@@ -74,4 +85,5 @@ public class RoomResource {
                 .type(MediaType.APPLICATION_JSON)
                 .build();
     }
+
 }

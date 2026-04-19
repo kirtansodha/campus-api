@@ -2,6 +2,7 @@ package com.campusapi.subresource;
 
 import com.campusapi.model.SensorReading;
 import com.campusapi.store.CampusDataStore;
+import com.campusapi.model.Sensor;
 import javax.ws.rs.*;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
@@ -48,17 +49,47 @@ public class SensorReadingResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response addReading(@PathParam("sensorId") int sensorId,
-                                SensorReading reading) {
+    public Response addReading(@PathParam("sensorId") int sensorId, SensorReading reading) {
+
+        // Find the sensor first
+        Sensor parentSensor = null;
+        for (Sensor s : CampusDataStore.SENSORS) {
+            if (s.getSensorId() == sensorId) {
+                parentSensor = s;
+                break;
+            }
+        }
+
+        // 404 if sensor doesn't exist
+        if (parentSensor == null) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity("{\"error\":\"Sensor not found\"}")
+                    .type(MediaType.APPLICATION_JSON)
+                    .build();
+        }
+
+        // 403 if sensor is in MAINTENANCE
+        if ("MAINTENANCE".equalsIgnoreCase(parentSensor.getStatus())) {
+            return Response.status(Response.Status.FORBIDDEN)
+                    .entity("{\"error\":\"Cannot post reading. Sensor is currently under maintenance.\"}")
+                    .type(MediaType.APPLICATION_JSON)
+                    .build();
+        }
+
+        // Add the reading
         int maxId = 0;
         for (SensorReading r : CampusDataStore.READINGS) {
             if (r.getReadingId() > maxId) maxId = r.getReadingId();
         }
         reading.setReadingId(maxId + 1);
         reading.setSensorId(sensorId);
+        
+        parentSensor.setCurrentValue(reading.getValue());
+        
         CampusDataStore.READINGS.add(reading);
         return Response.status(Response.Status.CREATED).entity(reading).build();
     }
+
 
     @PUT
     @Path("/{readingId}")

@@ -10,6 +10,7 @@ public class Sensor {
     private String type;
     private String unit;
     private String status;
+    private double currentValue;
 
     public Sensor() {}
 
@@ -31,4 +32,6 @@ public class Sensor {
     public void setUnit(String unit) { this.unit = unit; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public double getCurrentValue() { return currentValue;}    
+    public void setCurrentValue(double currentValue) { this.currentValue = currentValue;}
 }

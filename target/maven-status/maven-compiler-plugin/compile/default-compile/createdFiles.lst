@@ -3,6 +3,7 @@ com/campusapi/subresource/SensorReadingResource.class
 com/campusapi/store/CampusDataStore.class
 com/campusapi/model/SensorReading.class
 com/campusapi/resource/DiscoveryResource.class
+com/campusapi/exception/GenericExceptionMapper.class
 com/campusapi/CampusApiApp.class
 com/campusapi/model/Sensor.class
 com/campusapi/model/Room.class
