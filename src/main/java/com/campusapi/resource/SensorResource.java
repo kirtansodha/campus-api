@@ -51,7 +51,7 @@ public class SensorResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response addSensor(Sensor sensor) {
-        // Validate that the roomId exists — returns 422 if not found
+        //Check referenced room exists before registering sensor
         boolean roomExists = false;
         for (Room r : CampusDataStore.ROOMS) {
             if (r.getRoomId() == sensor.getRoomId()) {

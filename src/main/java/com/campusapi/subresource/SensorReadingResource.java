@@ -51,7 +51,7 @@ public class SensorReadingResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response addReading(@PathParam("sensorId") int sensorId, SensorReading reading) {
 
-        // Find the sensor first
+        // Locate sensor by ID
         Sensor parentSensor = null;
         for (Sensor s : CampusDataStore.SENSORS) {
             if (s.getSensorId() == sensorId) {
@@ -60,7 +60,7 @@ public class SensorReadingResource {
             }
         }
 
-        // 404 if sensor doesn't exist
+        // Return 404 if sensor does not exist
         if (parentSensor == null) {
             return Response.status(Response.Status.NOT_FOUND)
                     .entity("{\"error\":\"Sensor not found\"}")
@@ -68,7 +68,7 @@ public class SensorReadingResource {
                     .build();
         }
 
-        // 403 if sensor is in MAINTENANCE
+        // Reject readings if sensor is under maintenance
         if ("MAINTENANCE".equalsIgnoreCase(parentSensor.getStatus())) {
             return Response.status(Response.Status.FORBIDDEN)
                     .entity("{\"error\":\"Cannot post reading. Sensor is currently under maintenance.\"}")
@@ -76,7 +76,7 @@ public class SensorReadingResource {
                     .build();
         }
 
-        // Add the reading
+        // Assign next available ID and persist reading
         int maxId = 0;
         for (SensorReading r : CampusDataStore.READINGS) {
             if (r.getReadingId() > maxId) maxId = r.getReadingId();

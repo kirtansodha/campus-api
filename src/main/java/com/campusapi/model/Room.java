@@ -7,7 +7,7 @@ public class Room {
     private String location;
     private int capacity;
 
-    // No-arg constructor - REQUIRED for Jackson
+    // Default constructor required by Jackson for JSON deserialisation
     public Room() {}
 
     public Room(int roomId, String name, String location, int capacity) {
