@@ -1,12 +1,17 @@
 package com.campusapi.resource;
 
+import com.campusapi.exception.LinkedResourceNotFoundException;
 import com.campusapi.model.Room;
 import com.campusapi.model.Sensor;
 import com.campusapi.store.CampusDataStore;
 import com.campusapi.subresource.SensorReadingResource;
+
 import javax.ws.rs.*;
+import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,8 +22,6 @@ public class SensorResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response getAllSensors(@QueryParam("type") String type) {
         List<Sensor> sensors = new ArrayList<>(CampusDataStore.SENSORS);
-
-
         if (type != null && !type.isEmpty()) {
             List<Sensor> filtered = new ArrayList<>();
             for (Sensor s : sensors) {
@@ -28,7 +31,6 @@ public class SensorResource {
             }
             return Response.ok(filtered).build();
         }
-
         return Response.ok(sensors).build();
     }
 
@@ -50,8 +52,9 @@ public class SensorResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response addSensor(Sensor sensor) {
-        //Check referenced room exists before registering sensor
+    public Response addSensor(@Context UriInfo uriInfo, Sensor sensor) {
+        // Verify the referenced room exists before registering the sensor.
+        // If not, throw - the LinkedResourceNotFoundExceptionMapper will return a 422.
         boolean roomExists = false;
         for (Room r : CampusDataStore.ROOMS) {
             if (r.getRoomId() == sensor.getRoomId()) {
@@ -59,12 +62,10 @@ public class SensorResource {
                 break;
             }
         }
-
         if (!roomExists) {
-            return Response.status(422)
-                    .entity("{\"error\":\"Room with id " + sensor.getRoomId() + " does not exist\"}")
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
+            throw new LinkedResourceNotFoundException(
+                "Room with id " + sensor.getRoomId() + " does not exist. Cannot register sensor."
+            );
         }
 
         int maxId = 0;
@@ -73,7 +74,12 @@ public class SensorResource {
         }
         sensor.setSensorId(maxId + 1);
         CampusDataStore.SENSORS.add(sensor);
-        return Response.status(Response.Status.CREATED).entity(sensor).build();
+
+        // Build Location header pointing to the newly created resource
+        URI location = uriInfo.getAbsolutePathBuilder()
+                .path(String.valueOf(sensor.getSensorId()))
+                .build();
+        return Response.created(location).entity(sensor).build();
     }
 
     @PUT
@@ -109,6 +115,7 @@ public class SensorResource {
                 .build();
     }
 
+    // Sub-resource locator - delegates routing to SensorReadingResource
     @Path("/{sensorId}/readings")
     public SensorReadingResource getReadingResource() {
         return new SensorReadingResource();

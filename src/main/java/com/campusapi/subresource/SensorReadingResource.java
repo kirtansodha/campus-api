@@ -1,11 +1,16 @@
 package com.campusapi.subresource;
 
+import com.campusapi.exception.SensorUnavailableException;
+import com.campusapi.model.Sensor;
 import com.campusapi.model.SensorReading;
 import com.campusapi.store.CampusDataStore;
-import com.campusapi.model.Sensor;
+
 import javax.ws.rs.*;
+import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,8 +18,7 @@ public class SensorReadingResource {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    public Response getReadingsBySensor(@PathParam("roomId") int roomId,
-                                         @PathParam("sensorId") int sensorId) {
+    public Response getReadingsBySensor(@PathParam("sensorId") int sensorId) {
         List<SensorReading> result = new ArrayList<>();
         for (SensorReading r : CampusDataStore.READINGS) {
             if (r.getSensorId() == sensorId) {
@@ -49,7 +53,9 @@ public class SensorReadingResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response addReading(@PathParam("sensorId") int sensorId, SensorReading reading) {
+    public Response addReading(@Context UriInfo uriInfo,
+                               @PathParam("sensorId") int sensorId,
+                               SensorReading reading) {
 
         // Locate sensor by ID
         Sensor parentSensor = null;
@@ -68,12 +74,10 @@ public class SensorReadingResource {
                     .build();
         }
 
-        // Reject readings if sensor is under maintenance
+        // Reject readings if sensor is under maintenance.
+        // Throw the custom exception - our SensorUnavailableExceptionMapper returns 403.
         if ("MAINTENANCE".equalsIgnoreCase(parentSensor.getStatus())) {
-            return Response.status(Response.Status.FORBIDDEN)
-                    .entity("{\"error\":\"Cannot post reading. Sensor is currently under maintenance.\"}")
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
+            throw new SensorUnavailableException(sensorId);
         }
 
         // Assign next available ID and persist reading
@@ -83,13 +87,18 @@ public class SensorReadingResource {
         }
         reading.setReadingId(maxId + 1);
         reading.setSensorId(sensorId);
-        
-        parentSensor.setCurrentValue(reading.getValue());
-        
-        CampusDataStore.READINGS.add(reading);
-        return Response.status(Response.Status.CREATED).entity(reading).build();
-    }
 
+        // Side-effect: update parent sensor's currentValue to keep API data consistent
+        parentSensor.setCurrentValue(reading.getValue());
+
+        CampusDataStore.READINGS.add(reading);
+
+        // Build Location header pointing to the newly created reading
+        URI location = uriInfo.getAbsolutePathBuilder()
+                .path(String.valueOf(reading.getReadingId()))
+                .build();
+        return Response.created(location).entity(reading).build();
+    }
 
     @PUT
     @Path("/{readingId}")

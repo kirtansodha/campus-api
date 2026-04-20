@@ -1,11 +1,16 @@
 package com.campusapi.resource;
 
+import com.campusapi.exception.RoomNotEmptyException;
 import com.campusapi.model.Room;
-import com.campusapi.store.CampusDataStore;
 import com.campusapi.model.Sensor;
+import com.campusapi.store.CampusDataStore;
+
 import javax.ws.rs.*;
+import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
+import java.net.URI;
 import java.util.List;
 
 @Path("/rooms")
@@ -35,14 +40,19 @@ public class RoomResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response addRoom(Room room) {
+    public Response addRoom(@Context UriInfo uriInfo, Room room) {
         int maxId = 0;
         for (Room r : CampusDataStore.ROOMS) {
             if (r.getRoomId() > maxId) maxId = r.getRoomId();
         }
         room.setRoomId(maxId + 1);
         CampusDataStore.ROOMS.add(room);
-        return Response.status(Response.Status.CREATED).entity(room).build();
+
+        // Build Location header pointing to the newly created resource
+        URI location = uriInfo.getAbsolutePathBuilder()
+                .path(String.valueOf(room.getRoomId()))
+                .build();
+        return Response.created(location).entity(room).build();
     }
 
     @PUT
@@ -66,13 +76,11 @@ public class RoomResource {
     @DELETE
     @Path("/{roomId}")
     public Response deleteRoom(@PathParam("roomId") int roomId) {
-        // Check if any sensors are assigned to this room
+        // Business rule: cannot delete a room that still has sensors.
+        // Throw the custom exception - our RoomNotEmptyExceptionMapper will translate it into a 409.
         for (Sensor s : CampusDataStore.SENSORS) {
             if (s.getRoomId() == roomId) {
-                return Response.status(409)
-                        .entity("{\"error\":\"Cannot delete room. It still has sensors assigned to it.\"}")
-                        .type(MediaType.APPLICATION_JSON)
-                        .build();
+                throw new RoomNotEmptyException(roomId);
             }
         }
 
@@ -85,5 +93,4 @@ public class RoomResource {
                 .type(MediaType.APPLICATION_JSON)
                 .build();
     }
-
 }
