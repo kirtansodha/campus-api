@@ -25,12 +25,6 @@ public class SensorReadingResource {
                 result.add(r);
             }
         }
-        if (result.isEmpty()) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity("{\"error\":\"No readings found for this sensor\"}")
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
-        }
         return Response.ok(result).build();
     }
 
